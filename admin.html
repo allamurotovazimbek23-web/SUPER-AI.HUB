@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Super AI Hub - Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body><div id="root"></div><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),fmt=n=>Number(n).toLocaleString("ru-RU");
+const NAV=[["dash","📈","Dashboard"],["pay","💳","To'lovlar"],["users","👥","Foydalanuvchilar"],["ai","🤖","AI Provayderlar"],["set","⚙️","Sozlamalar"]];
+const PRE={claude:["claude-sonnet-5-5","https://api.anthropic.com/v1/messages"],gemini:["gemini-2.5-flash","avtomatik"],openai:["gpt-4o-mini","https://api.openai.com/v1/chat/completions"],openrouter:["openai/gpt-4o-mini","https://openrouter.ai/api/v1/chat/completions"],groq:["llama-3.3-70b-versatile","https://api.groq.com/openai/v1/chat/completions"],custom:["model nomi","https://.../v1/chat/completions"]};
+let T=sessionStorage.at||"",V="dash",pst="pending";
+function toast(m,e){const t=document.createElement("div");t.className="toast"+(e?" e":"");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3500)}
+async function adm(action,d){
+ const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+T},body:JSON.stringify({action,...d})});
+ const j=await r.json().catch(()=>({error:"Server xatosi"}));
+ if(r.status===401&&action!=="login"){T="";sessionStorage.removeItem("at");loginView()}
+ if(!r.ok)throw new Error(j.error);return j;
+}
+const run=async(f)=>{try{await f()}catch(e){toast(e.message,1)}};
+
+function loginView(){
+ $("#root").innerHTML=`<div class="auth"><div class="logo">Super <b>AI</b> Hub</div><p class="sub">Boshqaruv paneli</p>
+ <div class="card"><label>Login</label><input id="l" autocomplete="username"><label>Parol</label><input id="p" type="password" autocomplete="current-password">
+ <div class="row"><button class="btn" id="go" style="flex:1">Kirish</button></div></div></div>`;
+ const go=()=>run(async()=>{T=(await adm("login",{login:$("#l").value,password:$("#p").value})).token;sessionStorage.at=T;shell()});
+ $("#go").onclick=go;$("#p").onkeydown=e=>e.key=="Enter"&&go();
+}
+function shell(){
+ $("#root").innerHTML=`<div class="app"><aside><div class="logo">Super <b>AI</b> Admin</div>
+ ${NAV.map(([k,i,n])=>`<button class="nav ${k==V?"on":""}" data-v="${k}"><span>${i}</span>${n}</button>`).join("")}
+ <button class="nav" id="lo" style="margin-top:auto"><span>🚪</span>Chiqish</button></aside><main id="main"></main></div>`;
+ document.querySelectorAll(".nav[data-v]").forEach(b=>b.onclick=()=>{V=b.dataset.v;shell()});
+ $("#lo").onclick=()=>{T="";sessionStorage.removeItem("at");loginView()};
+ run(()=>({dash,pay,users,ai,set}[V]()));
+}
+async function dash(){
+ const s=await adm("stats");
+ $("#main").innerHTML=`<h1>Dashboard</h1><p class="sub">Umumiy ko'rsatkichlar</p><div class="grid">
+ <div class="card"><div class="mu">Foydalanuvchilar</div><div class="stat">${fmt(s.users)}</div></div>
+ <div class="card"><div class="mu">Kutilayotgan to'lovlar</div><div class="stat sf">${fmt(s.pending)}</div></div>
+ <div class="card"><div class="mu">Jami tushum (so'm)</div><div class="stat tq">${fmt(s.revenue)}</div></div></div>`;
+}
+async function pay(){
+ const r=(await adm("payments",{status:pst})).rows;
+ $("#main").innerHTML=`<h1>To'lovlar</h1><p class="sub">Cheklarni ko'ring, tasdiqlang yoki rad eting</p>
+ <div class="chips">${[["pending","Kutilmoqda"],["approved","Tasdiqlangan"],["rejected","Rad etilgan"]].map(([k,n])=>`<button class="chip ${k==pst?"on":""}" data-s="${k}">${n}</button>`).join("")}</div>
+ <div class="card tw">${r.length?`<table><tr><th>Sana</th><th>Email</th><th>Tarif</th><th>Summa</th><th>Kredit</th><th>Chek</th><th></th></tr>${r.map(p=>`<tr><td>${new Date(p.created_at).toLocaleString("ru-RU")}</td><td>${esc(p.email)}</td><td>${esc(p.plan)}</td><td>${fmt(p.amount)}</td><td>${fmt(p.credits)}</td>
+ <td>${p.image?`<img class="thumb" src="${esc(p.image)}" data-i="1">`:""}${p.note?`<div class="mu">${esc(p.note)}</div>`:""}</td>
+ <td>${p.status=="pending"?`<div class="row l" style="margin:0"><button class="btn ok s" data-a="${p.id}">Tasdiqlash</button><button class="btn no s" data-r="${p.id}">Rad etish</button></div>`:`<span class="tag ${p.status}">${p.status=="approved"?"Tasdiqlangan":"Rad etilgan"}</span>`}</td></tr>`).join("")}</table>`:`<p class="mu">Bu bo'limda to'lov yo'q.</p>`}</div>`;
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{pst=b.dataset.s;run(pay)});
+ document.querySelectorAll("[data-i]").forEach(i=>i.onclick=()=>{const l=document.createElement("div");l.className="lb";l.innerHTML=`<img src="${i.src}">`;l.onclick=()=>l.remove();document.body.append(l)});
+ document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>run(async()=>{if(!confirm("To'lovni tasdiqlaysizmi? Kreditlar qo'shiladi."))return;await adm("pay_approve",{id:b.dataset.a});toast("Tasdiqlandi, kredit qo'shildi");pay()}));
+ document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>run(async()=>{if(!confirm("To'lovni rad etasizmi?"))return;await adm("pay_reject",{id:b.dataset.r});toast("Rad etildi");pay()}));
+}
+async function users(q=""){
+ const r=(await adm("users",{q})).rows;
+ $("#main").innerHTML=`<h1>Foydalanuvchilar</h1><p class="sub">Ro'yxat va balansni boshqarish</p>
+ <div class="row l"><input id="q" placeholder="Email bo'yicha qidirish" value="${esc(q)}" style="max-width:320px"><button class="btn g" id="sq">Qidirish</button></div>
+ <div class="card tw" style="margin-top:14px">${r.length?`<table><tr><th>Email</th><th>Kredit</th><th>Ro'yxatdan o'tgan</th><th></th></tr>${r.map(u=>`<tr><td>${esc(u.email)}</td><td><b>${fmt(u.credits)}</b></td><td>${new Date(u.created_at).toLocaleDateString("ru-RU")}</td><td><button class="btn g s" data-u="${u.id}" data-e="${esc(u.email)}">Kredit +/-</button></td></tr>`).join("")}</table>`:`<p class="mu">Foydalanuvchi topilmadi.</p>`}</div>`;
+ const f=()=>run(()=>users($("#q").value.trim()));$("#sq").onclick=f;$("#q").onkeydown=e=>e.key=="Enter"&&f();
+ document.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>run(async()=>{
+  const v=prompt(`${b.dataset.e}\nQo'shish uchun musbat, ayirish uchun manfiy son kiriting (masalan 100 yoki -20):`);
+  if(!v)return;const d=await adm("credits",{id:b.dataset.u,amount:v});toast("Yangi balans: "+fmt(d.balance));users($("#q").value.trim())}));
+}
+async function ai(ed){
+ const r=(await adm("providers")).rows,e=ed&&r.find(x=>String(x.id)==String(ed))||{kind:"claude",enabled:true};
+ $("#main").innerHTML=`<h1>AI Provayderlar</h1><p class="sub">Kalitlarni qo'shing. So'rov ustuvorlik tartibida yuboriladi; biri ishlamasa keyingisiga o'tadi.</p>
+ <div class="card"><h2>${e.id?"Tahrirlash: "+esc(e.name):"Yangi provayder"}</h2><div class="grid">
+ <div><label>Nomi</label><input id="n" value="${esc(e.name||"")}" placeholder="Masalan: Claude asosiy"></div>
+ <div><label>Turi</label><select id="k">${Object.keys(PRE).map(k=>`<option ${k==e.kind?"selected":""}>${k}</option>`).join("")}</select></div>
+ <div><label>Model</label><input id="m" value="${esc(e.model||"")}"></div>
+ <div><label>Endpoint (bo'sh = standart)</label><input id="d" value="${esc(e.endpoint||"")}"></div>
+ <div><label>API kalit ${e.key_hint?`(${e.key_hint}, bo'sh = o'zgarmaydi)`:""}</label><input id="a" type="password" autocomplete="off" placeholder="sk-..."></div>
+ <div><label>Amallar (vergul bilan, bo'sh = hammasi)</label><input id="t" value="${esc(e.tasks||"")}" placeholder="chat,dm,post,plan,slide,book"></div></div>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="o" style="width:auto" ${e.enabled!==false?"checked":""}> Yoqilgan</label>
+ <div class="row l"><button class="btn" id="sv">Saqlash</button>${e.id?`<button class="btn g" id="cn">Bekor qilish</button>`:""}</div></div>
+ <div class="card tw">${r.length?`<table><tr><th>#</th><th>Nomi</th><th>Tur / model</th><th>Kalit</th><th>Amallar</th><th>Holat</th><th></th></tr>${r.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.kind)}<div class="mu">${esc(p.model||"standart")}</div></td><td class="mu">${p.key_hint||"-"}</td><td class="mu">${esc(p.tasks||"hammasi")}</td>
+ <td><span class="tag ${p.enabled?"on":"off"}">${p.enabled?"Yoqilgan":"O'chiq"}</span></td>
+ <td><div class="row l" style="margin:0"><button class="btn g s" data-m="up" data-id="${p.id}">↑</button><button class="btn g s" data-m="down" data-id="${p.id}">↓</button><button class="btn g s" data-t="${p.id}" data-v="${p.enabled?0:1}">${p.enabled?"O'chirish":"Yoqish"}</button><button class="btn g s" data-e="${p.id}">Tahrir</button><button class="btn no s" data-x="${p.id}">O'chirish</button></div></td></tr>`).join("")}</table>`:`<p class="mu">Provayder yo'q. Yuqoridagi shakldan birinchi kalitni qo'shing.</p>`}</div>`;
+ const pre=()=>{const p=PRE[$("#k").value];$("#m").placeholder=p[0];$("#d").placeholder=p[1]};$("#k").onchange=pre;pre();
+ $("#sv").onclick=()=>run(async()=>{await adm("provider_save",{id:e.id,name:$("#n").value,kind:$("#k").value,model:$("#m").value,endpoint:$("#d").value,api_key:$("#a").value,tasks:$("#t").value,enabled:$("#o").checked});toast("Saqlandi");ai()});
+ if($("#cn"))$("#cn").onclick=()=>ai();
+ document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>run(async()=>{await adm("provider_move",{id:b.dataset.id,dir:b.dataset.m});ai()}));
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>run(async()=>{await adm("provider_toggle",{id:b.dataset.t,enabled:b.dataset.v=="1"});ai()}));
+ document.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>run(()=>{ai(b.dataset.e);window.scrollTo(0,0)}));
+ document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>run(async()=>{if(!confirm("Provayder o'chirilsinmi?"))return;await adm("provider_delete",{id:b.dataset.x});ai()}));
+}
+async function set(){
+ const s=await adm("settings");
+ $("#main").innerHTML=`<h1>Sozlamalar</h1><p class="sub">Foydalanuvchilar to'lov oynasida shu ma'lumotni ko'radi</p>
+ <div class="card"><label>Karta raqami</label><input id="c" value="${esc(s.card||"")}" placeholder="8600 0000 0000 0000"><label>Karta egasi</label><input id="o" value="${esc(s.owner||"")}" placeholder="ISM FAMILIYA">
+ <div class="row l"><button class="btn" id="sv">Saqlash</button></div></div>`;
+ $("#sv").onclick=()=>run(async()=>{await adm("settings_save",{card:$("#c").value,owner:$("#o").value});toast("Saqlandi")});
+}
+T?shell():loginView();
+</script></body></html>

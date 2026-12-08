@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super AI Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body><div id="root"></div><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),fmt=n=>Number(n).toLocaleString("ru-RU");
+const NAV=[["chat","💬","AI Chat"],["msg","✉️","Xabar & Post"],["plan","📋","Reja & Loyiha"],["book","📖","Kitob & Maqola"],["slide","📊","Slayd & Taqdimot"],["credits","💎","Kreditlar & Tarif"],["profile","👤","Profil"]];
+const TOOLS={
+ chat:{t:"AI Chat",d:"Har qanday savolga tezkor javob, tahlil va aqlli suhbat.",k:[["chat","Savol-javob"]],ph:"Savolingizni yozing..."},
+ msg:{t:"Xabar & Post",d:"Mijozlarga DM javoblar va ijtimoiy tarmoqlar uchun tayyor postlar.",k:[["dm","DM javob"],["post","Post"]],ph:"Mijoz xabarini yoki post mavzusini yozing..."},
+ plan:{t:"Reja & Loyiha",d:"Biznes-reja, strategiya va kunlik vazifalar.",k:[["plan","Reja"]],ph:"Maqsad va sharoitingizni yozing..."},
+ book:{t:"Kitob & Maqola",d:"Katta hajmli matnlar, boblar va maqolalar.",k:[["book","Kitob / maqola"]],ph:"Mavzu, auditoriya va hajmni yozing..."},
+ slide:{t:"Slayd & Taqdimot",d:"Professional taqdimot tuzilmasi va matnlari.",k:[["slide","Taqdimot"]],ph:"Taqdimot mavzusi va maqsadini yozing..."}};
+const LS=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
+let S={token:localStorage.t||"",refresh:localStorage.r||"",me:null,view:"chat",task:{},log:{},hist:LS("h",[])};
+
+async function api(p,body,retry){
+ const r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+S.token},body:JSON.stringify(body||{})});
+ const d=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));
+ if(r.status===401&&S.refresh&&!retry&&p!=="auth"){
+  const t=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"refresh",refresh:S.refresh})}).then(x=>x.ok?x.json():null).catch(()=>null);
+  if(t){save(t);return api(p,body,1)}
+ }
+ if(!r.ok)throw Object.assign(new Error(d.error||"Xatolik"),{status:r.status});
+ return d;
+}
+function save(t){S.token=localStorage.t=t.token;S.refresh=localStorage.r=t.refresh}
+function toast(m,e){const t=document.createElement("div");t.className="toast"+(e?" e":"");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3800)}
+function logout(){localStorage.removeItem("t");localStorage.removeItem("r");S.token="";S.me=null;authView()}
+
+function authView(mode="login"){
+ $("#root").innerHTML=`<div class="auth"><div class="logo">Super <b>AI</b> Hub</div>
+ <p class="sub">${mode=="login"?"Hisobingizga kiring":"Ro'yxatdan o'ting va 50 kredit sovg'a oling"}</p>
+ <div class="card"><label>Email</label><input id="e" type="email" autocomplete="email">
+ <label>Parol</label><input id="p" type="password" autocomplete="${mode=="login"?"current-password":"new-password"}">
+ <div class="row"><button class="btn" id="go" style="flex:1">${mode=="login"?"Kirish":"Ro'yxatdan o'tish"}</button></div></div>
+ <button class="btn g" id="sw" style="width:100%">${mode=="login"?"Hisobingiz yo'qmi? Ro'yxatdan o'ting":"Hisobingiz bormi? Kiring"}</button></div>`;
+ $("#sw").onclick=()=>authView(mode=="login"?"signup":"login");
+ const go=async()=>{const b=$("#go");b.disabled=true;
+  try{save(await api("auth",{action:mode,email:$("#e").value,password:$("#p").value}));await boot()}
+  catch(e){toast(e.message,1);b.disabled=false}};
+ $("#go").onclick=go;$("#p").onkeydown=e=>e.key=="Enter"&&go();
+}
+
+function shell(){
+ $("#root").innerHTML=`<div class="app"><aside><div class="logo">Super <b>AI</b> Hub</div>
+ ${NAV.map(([k,i,n])=>`<button class="nav ${k==S.view?"on":""}" data-v="${k}"><span>${i}</span>${n}</button>`).join("")}
+ <div class="bal"><small>Balans</small><strong id="bal">${fmt(S.me.credits)}</strong> kredit</div></aside><main id="main"></main></div>`;
+ document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.v));
+}
+const setBal=()=>{const b=$("#bal");if(b)b.textContent=fmt(S.me.credits)};
+function go(v){S.view=v;shell();({credits:credits,profile:profile}[v]||(()=>tool(v)))(v);window.scrollTo(0,0)}
+
+function tool(v){
+ const T=TOOLS[v],cur=S.task[v]||T.k[0][0],log=S.log[v]=S.log[v]||[],cost=S.me.costs[cur];
+ $("#main").innerHTML=`<h1>${T.t}</h1><p class="sub">${T.d}</p>
+ ${T.k.length>1?`<div class="chips">${T.k.map(([k,n])=>`<button class="chip ${k==cur?"on":""}" data-k="${k}">${n} (${S.me.costs[k]} kredit)</button>`).join("")}</div>`:""}
+ ${log.map(m=>`<div class="msg u">${esc(m.q)}</div><div class="msg a">${esc(m.a)}<button class="btn g s cp" data-c="${esc(m.a).replace(/\n/g,"&#10;")}">Nusxa olish</button></div>`).join("")}
+ <div class="card"><textarea id="q" placeholder="${T.ph}"></textarea>
+ <div class="row"><span class="mu">Narxi: ${cost} kredit</span><button class="btn" id="go">Yuborish</button></div></div>`;
+ document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.task[v]=c.dataset.k;tool(v)});
+ document.querySelectorAll(".cp").forEach(c=>c.onclick=()=>{navigator.clipboard.writeText(c.dataset.c.replace(/&#10;/g,"\n")).then(()=>toast("Nusxa olindi"))});
+ const send=async()=>{const q=$("#q").value.trim();if(!q)return;const b=$("#go");b.disabled=true;b.textContent="Yozilmoqda...";
+  try{const history=v=="chat"?log.slice(-4).flatMap(m=>[{role:"user",content:m.q},{role:"assistant",content:m.a}]):[];
+   const d=await api("ai",{task:cur,prompt:q,history});
+   log.push({q,a:d.text});S.me.credits=d.credits;S.hist.unshift({k:cur,q,a:d.text,t:Date.now()});S.hist=S.hist.slice(0,30);
+   try{localStorage.h=JSON.stringify(S.hist)}catch{}
+   setBal();tool(v);window.scrollTo(0,document.body.scrollHeight)}
+  catch(e){toast(e.message,1);b.disabled=false;b.textContent="Yuborish";if(e.status===402)setTimeout(()=>go("credits"),1500)}};
+ $("#go").onclick=send;
+}
+
+function credits(){
+ const m=S.me,P=m.plans;
+ $("#main").innerHTML=`<h1>Kreditlar & Tarif</h1><p class="sub">Balansingiz: <b style="color:var(--sf)">${fmt(m.credits)}</b> kredit</p>
+ <div class="grid">${Object.entries(P).map(([n,p])=>`<div class="card plan"><h3>${n}</h3><div class="pr">${fmt(p.amount)} so'm</div><div class="mu">${fmt(p.credits)} kredit</div><div class="row"><button class="btn" data-p="${n}">Tanlash</button></div></div>`).join("")}</div>
+ <div id="pay"></div>
+ <h2 style="margin-top:22px">To'lovlarim</h2><div class="card tw">${m.payments.length?`<table><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr>${m.payments.map(p=>`<tr><td>${new Date(p.created_at).toLocaleDateString("ru-RU")}</td><td>${esc(p.plan)}</td><td>${fmt(p.amount)}</td><td><span class="tag ${p.status}">${{pending:"Kutilmoqda",approved:"Tasdiqlangan",rejected:"Rad etilgan"}[p.status]||p.status}</span></td></tr>`).join("")}</table>`:`<p class="mu">Hozircha to'lov yo'q. Tarif tanlang va chekni yuboring.</p>`}</div>`;
+ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
+  const n=b.dataset.p,p=P[n];
+  $("#pay").innerHTML=`<div class="card" style="border-color:var(--sf)"><h2>${n}: ${fmt(p.amount)} so'm to'lang</h2>
+  ${m.card?`<p class="mu">Karta raqami</p><div class="cardno">${esc(m.card)}</div><p class="mu" style="margin-top:6px">Karta egasi: <b style="color:var(--tx)">${esc(m.owner)}</b></p><div class="row l"><button class="btn g s" id="cc">Raqamni nusxalash</button></div>`:`<p class="mu">Karta raqami hali kiritilmagan. Admin bilan bog'laning.</p>`}
+  <label>Chek rasmi</label><input type="file" id="f" accept="image/*"><label>Izoh (ixtiyoriy)</label><textarea id="n" style="min-height:70px" placeholder="Masalan: to'lov vaqti yoki ism"></textarea>
+  <div class="row"><span class="mu">To'lov tasdiqlangach kreditlar qo'shiladi</span><button class="btn" id="sp">Chekni yuborish</button></div></div>`;
+  if($("#cc"))$("#cc").onclick=()=>navigator.clipboard.writeText(m.card.replace(/\s/g,"")).then(()=>toast("Nusxa olindi"));
+  $("#sp").onclick=async()=>{const b=$("#sp");b.disabled=true;
+   try{const f=$("#f").files[0];await api("pay",{plan:n,note:$("#n").value,image:f?await img(f):""});
+    toast("Yuborildi. Admin tasdiqlashini kuting.");S.me=await api("me");credits()}
+   catch(e){toast(e.message,1);b.disabled=false}};
+  $("#pay").scrollIntoView({behavior:"smooth"});
+ });
+}
+const img=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const i=new Image();i.onerror=no;i.onload=()=>{const k=Math.min(1,1100/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.72))};i.src=r.result};r.readAsDataURL(f)});
+
+function profile(){
+ const names={chat:"AI Chat",dm:"Xabar",post:"Post",plan:"Reja",slide:"Slayd",book:"Kitob"};
+ $("#main").innerHTML=`<h1>Profil</h1><p class="sub">${esc(S.me.email)}</p>
+ <div class="card"><div class="row" style="margin:0"><div><div class="mu">Balans</div><div class="stat sf">${fmt(S.me.credits)}</div></div><button class="btn g" id="lo">Chiqish</button></div></div>
+ <h2>Tarix</h2>${S.hist.length?S.hist.map(h=>`<div class="card"><div class="mu">${names[h.k]} · ${new Date(h.t).toLocaleString("ru-RU")}</div><p style="margin:6px 0"><b>${esc(h.q.slice(0,140))}</b></p><p class="mu" style="white-space:pre-wrap">${esc(h.a.slice(0,260))}${h.a.length>260?"...":""}</p></div>`).join(""):`<div class="card"><p class="mu">Tarix bo'sh. Birinchi so'rovingizni yuboring.</p></div>`}
+ ${S.hist.length?`<button class="btn no s" id="ch">Tarixni tozalash</button>`:""}`;
+ $("#lo").onclick=logout;if($("#ch"))$("#ch").onclick=()=>{S.hist=[];localStorage.removeItem("h");profile()};
+}
+
+async function boot(){
+ if(!S.token)return authView();
+ try{S.me=await api("me");go(S.view)}catch(e){e.status===401?logout():($("#root").innerHTML=`<div class="auth"><div class="card"><h2>Ulanishda xato</h2><p class="mu">${esc(e.message)}</p><div class="row"><button class="btn" onclick="boot()">Qayta urinish</button></div></div></div>`)}
+}
+boot();
+</script></body></html>
