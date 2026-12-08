@@ -9,7 +9,7 @@
 </head><body><div id="root"></div><script>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),fmt=n=>Number(n).toLocaleString("ru-RU");
 const NAV=[["dash","📈","Dashboard"],["pay","💳","To'lovlar"],["users","👥","Foydalanuvchilar"],["ai","🤖","AI Provayderlar"],["set","⚙️","Sozlamalar"]];
-const PRE={claude:["claude-sonnet-5-5","https://api.anthropic.com/v1/messages"],gemini:["gemini-2.5-flash","avtomatik"],openai:["gpt-4o-mini","https://api.openai.com/v1/chat/completions"],openrouter:["openai/gpt-4o-mini","https://openrouter.ai/api/v1/chat/completions"],groq:["llama-3.3-70b-versatile","https://api.groq.com/openai/v1/chat/completions"],custom:["model nomi","https://.../v1/chat/completions"]};
+const PRE={vercel:["openai/gpt-4.1-mini","Vercel Gateway avtomatik"],claude:["claude-sonnet-5-5","https://api.anthropic.com/v1/messages"],gemini:["gemini-2.5-flash","avtomatik"],openai:["gpt-4o-mini","https://api.openai.com/v1/chat/completions"],openrouter:["openai/gpt-4o-mini","https://openrouter.ai/api/v1/chat/completions"],groq:["llama-3.3-70b-versatile","https://api.groq.com/openai/v1/chat/completions"],custom:["model nomi","https://.../v1/chat/completions"]};
 let T=sessionStorage.at||"",V="dash",pst="pending";
 function toast(m,e){const t=document.createElement("div");t.className="toast"+(e?" e":"");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3500)}
 async function adm(action,d){
@@ -72,14 +72,14 @@ async function ai(ed){
  <div><label>Turi</label><select id="k">${Object.keys(PRE).map(k=>`<option ${k==e.kind?"selected":""}>${k}</option>`).join("")}</select></div>
  <div><label>Model</label><input id="m" value="${esc(e.model||"")}"></div>
  <div><label>Endpoint (bo'sh = standart)</label><input id="d" value="${esc(e.endpoint||"")}"></div>
- <div><label>API kalit ${e.key_hint?`(${e.key_hint}, bo'sh = o'zgarmaydi)`:""}</label><input id="a" type="password" autocomplete="off" placeholder="sk-..."></div>
+ <div><label id="key-label">API kalit ${e.key_hint?`(${e.key_hint}, bo'sh = o'zgarmaydi)`:""}</label><input id="a" type="password" autocomplete="off" placeholder="sk-..."></div>
  <div><label>Amallar (vergul bilan, bo'sh = hammasi)</label><input id="t" value="${esc(e.tasks||"")}" placeholder="chat,dm,post,plan,slide,book"></div></div>
  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="o" style="width:auto" ${e.enabled!==false?"checked":""}> Yoqilgan</label>
  <div class="row l"><button class="btn" id="sv">Saqlash</button>${e.id?`<button class="btn g" id="cn">Bekor qilish</button>`:""}</div></div>
  <div class="card tw">${r.length?`<table><tr><th>#</th><th>Nomi</th><th>Tur / model</th><th>Kalit</th><th>Amallar</th><th>Holat</th><th></th></tr>${r.map((p,i)=>`<tr><td>${i+1}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.kind)}<div class="mu">${esc(p.model||"standart")}</div></td><td class="mu">${p.key_hint||"-"}</td><td class="mu">${esc(p.tasks||"hammasi")}</td>
  <td><span class="tag ${p.enabled?"on":"off"}">${p.enabled?"Yoqilgan":"O'chiq"}</span></td>
  <td><div class="row l" style="margin:0"><button class="btn g s" data-m="up" data-id="${p.id}">↑</button><button class="btn g s" data-m="down" data-id="${p.id}">↓</button><button class="btn g s" data-t="${p.id}" data-v="${p.enabled?0:1}">${p.enabled?"O'chirish":"Yoqish"}</button><button class="btn g s" data-e="${p.id}">Tahrir</button><button class="btn no s" data-x="${p.id}">O'chirish</button></div></td></tr>`).join("")}</table>`:`<p class="mu">Provayder yo'q. Yuqoridagi shakldan birinchi kalitni qo'shing.</p>`}</div>`;
- const pre=()=>{const p=PRE[$("#k").value];$("#m").placeholder=p[0];$("#d").placeholder=p[1]};$("#k").onchange=pre;pre();
+ const pre=()=>{const k=$("#k").value,p=PRE[k],gateway=k==="vercel";$("#m").placeholder=p[0];$("#d").placeholder=p[1];$("#d").disabled=gateway;$("#a").disabled=gateway;$("#a").placeholder=gateway?"Vercel OIDC orqali, kalit kerak emas":"sk-...";$("#key-label").textContent=gateway?"API kalit (Vercel OIDC avtomatik)":`API kalit ${e.key_hint?`(${e.key_hint}, bo'sh = o'zgarmaydi)`:""}`};$("#k").onchange=()=>{if($("#k").value==="vercel"){$("#a").value="";$("#d").value=""}pre()};pre();
  $("#sv").onclick=()=>run(async()=>{await adm("provider_save",{id:e.id,name:$("#n").value,kind:$("#k").value,model:$("#m").value,endpoint:$("#d").value,api_key:$("#a").value,tasks:$("#t").value,enabled:$("#o").checked});toast("Saqlandi");ai()});
  if($("#cn"))$("#cn").onclick=()=>ai();
  document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>run(async()=>{await adm("provider_move",{id:b.dataset.id,dir:b.dataset.m});ai()}));

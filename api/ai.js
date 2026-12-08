@@ -11,6 +11,7 @@ const SYS = {
 const MAXTOK = { chat: 1500, dm: 600, post: 900, plan: 3000, slide: 3500, book: 4000 };
 const OAI = (url, model) => ({ url: () => url, model });
 const DEF = {
+  vercel: { url: () => "", model: "openai/gpt-4.1-mini" },
   claude: { url: () => "https://api.anthropic.com/v1/messages", model: "claude-sonnet-5-5" },
   gemini: { url: (m) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, model: "gemini-2.5-flash" },
   openai: OAI("https://api.openai.com/v1/chat/completions", "gpt-4o-mini"),
@@ -23,6 +24,17 @@ async function call(p, system, msgs, max, ms) {
   const kind = String(p.kind || "").toLowerCase();
   const D = DEF[kind] || DEF.custom;
   const model = p.model || D.model;
+  if (kind === "vercel") {
+    if (!model) throw new Error("model kiritilmagan");
+    const { generateText, gateway } = await import("ai");
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), ms);
+    try {
+      const { text } = await generateText({ model: gateway(model), system, messages: msgs, maxOutputTokens: max, abortSignal: ac.signal });
+      if (!text.trim()) throw new Error("bo'sh javob");
+      return text.trim();
+    } finally { clearTimeout(timer); }
+  }
   const url = p.endpoint || D.url(model);
   if (!url || !model) throw new Error("endpoint/model kiritilmagan");
   const h = { "Content-Type": "application/json" };
@@ -67,7 +79,7 @@ module.exports = wrap(async (req, b) => {
 
   const { data: all } = await db().from("providers").select("*").eq("enabled", true).order("priority", { ascending: true });
   const list = (all || []).filter((p) => {
-    if (!p.api_key) return false;
+    if (String(p.kind || "").toLowerCase() !== "vercel" && !p.api_key) return false;
     const t = Array.isArray(p.tasks) ? p.tasks : String(p.tasks || "").split(",").map((s) => s.trim()).filter(Boolean);
     return !t.length || t.includes("all") || t.includes(task);
   });

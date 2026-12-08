@@ -60,9 +60,12 @@ module.exports = wrap(async (req, b) => {
     return { rows: rows.map(({ api_key, ...r }) => ({ ...r, key_hint: api_key ? "••••" + api_key.slice(-4) : "" })) };
   }
   if (a === "provider_save") {
-    const f = { name: String(b.name || "").trim(), kind: b.kind || "openai", endpoint: String(b.endpoint || "").trim(), model: String(b.model || "").trim(), tasks: String(b.tasks || "").trim(), enabled: b.enabled !== false };
+    const kind = String(b.kind || "openai").toLowerCase();
+    const f = { name: String(b.name || "").trim(), kind, endpoint: String(b.endpoint || "").trim(), model: String(b.model || "").trim(), tasks: String(b.tasks || "").trim(), enabled: b.enabled !== false };
     if (!f.name) throw new HttpError(400, "Nom kiriting");
-    if (b.api_key) f.api_key = String(b.api_key).trim();
+    if (!["claude", "gemini", "openai", "openrouter", "groq", "custom", "vercel"].includes(kind)) throw new HttpError(400, "Noma'lum provayder turi");
+    if (kind === "vercel") { f.api_key = ""; f.endpoint = ""; }
+    else if (b.api_key) f.api_key = String(b.api_key).trim();
     if (b.id) { ok(await D.from("providers").update(f).eq("id", b.id).select()); return { ok: true }; }
     if (!f.api_key) throw new HttpError(400, "API kalit kiriting");
     const last = ok(await D.from("providers").select("priority").order("priority", { ascending: false }).limit(1));
