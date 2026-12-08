@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 </head><body><div id="root"></div><script>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),fmt=n=>Number(n).toLocaleString("ru-RU");
-const NAV=[["chat","💬","AI Chat"],["msg","✉️","Xabar & Post"],["plan","📋","Reja & Loyiha"],["book","📖","Kitob & Maqola"],["slide","📊","Slayd & Taqdimot"],["credits","💎","Kreditlar & Tarif"],["profile","👤","Profil"]];
+const NAV=[["chat","💬","AI Chat"],["msg","✉️","Xabar & Post"],["plan","📋","Reja & Loyiha"],["book","📖","Kitob & Maqola"],["slide","📊","Slayd & Taqdimot"],["credits","💎","Kreditlar & Tarif"],["profile","👤","Profil"],["admin","A","Admin paneli"]];
 const TOOLS={
  chat:{t:"AI Chat",d:"Har qanday savolga tezkor javob, tahlil va aqlli suhbat.",k:[["chat","Savol-javob"]],ph:"Savolingizni yozing..."},
  msg:{t:"Xabar & Post",d:"Mijozlarga DM javoblar va ijtimoiy tarmoqlar uchun tayyor postlar.",k:[["dm","DM javob"],["post","Post"]],ph:"Mijoz xabarini yoki post mavzusini yozing..."},
@@ -37,7 +37,8 @@ function authView(mode="login"){
  <div class="card"><label>Email</label><input id="e" type="email" autocomplete="email">
  <label>Parol</label><input id="p" type="password" autocomplete="${mode=="login"?"current-password":"new-password"}">
  <div class="row"><button class="btn" id="go" style="flex:1">${mode=="login"?"Kirish":"Ro'yxatdan o'tish"}</button></div></div>
- <button class="btn g" id="sw" style="width:100%">${mode=="login"?"Hisobingiz yo'qmi? Ro'yxatdan o'ting":"Hisobingiz bormi? Kiring"}</button></div>`;
+ <button class="btn g" id="sw" style="width:100%">${mode=="login"?"Hisobingiz yo'qmi? Ro'yxatdan o'ting":"Hisobingiz bormi? Kiring"}</button>
+ <a class="btn g" href="/admin" style="display:block;width:100%;text-align:center;text-decoration:none">Admin paneli</a></div>`;
  $("#sw").onclick=()=>authView(mode=="login"?"signup":"login");
  const go=async()=>{const b=$("#go");b.disabled=true;
   try{save(await api("auth",{action:mode,email:$("#e").value,password:$("#p").value}));await boot()}
@@ -52,7 +53,7 @@ function shell(){
  document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.v));
 }
 const setBal=()=>{const b=$("#bal");if(b)b.textContent=fmt(S.me.credits)};
-function go(v){S.view=v;shell();({credits:credits,profile:profile}[v]||(()=>tool(v)))(v);window.scrollTo(0,0)}
+function go(v){if(v==="admin"){window.location.assign("/admin");return}S.view=v;shell();({credits:credits,profile:profile}[v]||(()=>tool(v)))(v);window.scrollTo(0,0)}
 
 function tool(v){
  const T=TOOLS[v],cur=S.task[v]||T.k[0][0],log=S.log[v]=S.log[v]||[],cost=S.me.costs[cur];
